@@ -4,9 +4,15 @@ import pandas as pd
 import tkinter as tk
 from tkinter import ttk, scrolledtext
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib import rc_context
 import os
 import datetime
 
+from gui.current_assets_view import show_current_assets
+from gui.investment_summary_view import show_investment_summary
+from calculations.investment_summary import (
+    annual_instrument_summary, instrument_summary, investment_summary, summary_transactions,
+)
 from manage_calculations import calculate_current_values, calculate_return_rate_per_asset
 from views.custom_views import default_pivot, default_table, aggregated_values_pivoted, current_vs_target_profile_table
 from visualization.dynamic_plots import (
@@ -29,6 +35,7 @@ class PortfolioManager:
         self.setup_frames()
         self.setup_display_widgets()
         self.setup_control_widgets()
+        self.setup_appearance()
         self.on_selection_change()
         self.log_area.delete("1.0","end")
 
@@ -133,46 +140,33 @@ class PortfolioManager:
         self.portfolio_combobox.bind("<<ComboboxSelected>>", lambda event: self.on_selection_change())
         self.timeframe_combobox.bind("<<ComboboxSelected>>", lambda event: self.on_selection_change())
 
-        # Radio buttons for selecting the plot function
-        self.plot_choice = tk.IntVar()
-        self.plot_choice.set(1)  # Default to the first plot option
+        self.plot_choice = tk.IntVar(value=1)
+        self.summary_status = tk.StringVar(value="All")
+        self.summary_level = tk.StringVar(value="Account and instrument")
+        self.summary_year = tk.StringVar(value=str(datetime.date.today().year))
 
-        self.plot_option_a = ctk.CTkRadioButton(self.left_frame, text="Portfolio Value by Category",
-                                                variable=self.plot_choice, value=1)
-        self.plot_option_a.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
-
-        self.plot_option_b = ctk.CTkRadioButton(self.left_frame, text="Portfolio Value Over Time",
-                                                variable=self.plot_choice,
-                                                value=2)
-        self.plot_option_b.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
-
-        self.plot_option_c = ctk.CTkRadioButton(self.left_frame, text="Current Asset Values Per Account",
-                                                variable=self.plot_choice,
-                                                value=3)
-        self.plot_option_c.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
-
-        self.plot_option_d = ctk.CTkRadioButton(self.left_frame, text="Current Asset Values Per Profile",
-                                                variable=self.plot_choice,
-                                                value=4)
-        self.plot_option_d.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
-
-
-        self.plot_option_e = ctk.CTkRadioButton(self.left_frame, text="Portfolio Return Per Asset",
-                                                variable=self.plot_choice,
-                                                value=5)
-        self.plot_option_e.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
-
-        self.plot_option_f = ctk.CTkRadioButton(self.left_frame, text="Current Portfolio Versus Target",
-                                                variable=self.plot_choice,
-                                                value=6)
-        self.plot_option_f.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
-
-        self.plot_option_a.configure(command=self.on_selection_change)
-        self.plot_option_b.configure(command=self.on_selection_change)
-        self.plot_option_c.configure(command=self.on_selection_change)
-        self.plot_option_d.configure(command=self.on_selection_change)
-        self.plot_option_e.configure(command=self.on_selection_change)
-        self.plot_option_f.configure(command=self.on_selection_change)
+        view_groups = (
+            ("Current Portfolio", (
+                (1, "Portfolio Value by Category"),
+                (3, "Current Asset Values Per Account"),
+                (4, "Current Asset Values Per Profile"),
+                (6, "Current Portfolio Versus Target"),
+                (7, "Current Assets Details"),
+            )),
+            ("History & Performance", (
+                (2, "Portfolio Value Over Time"),
+                (5, "Portfolio Return Per Asset"),
+                (8, "Investment Summary"),
+            )),
+        )
+        for title, views in view_groups:
+            heading = ctk.CTkLabel(self.left_frame, text=title, anchor="w",
+                                   font=ctk.CTkFont(weight="bold"), height=20)
+            heading.pack(fill=tk.X, padx=8, pady=(6, 2))
+            for value, label in views:
+                button = ctk.CTkRadioButton(self.left_frame, text=label, value=value,
+                                            variable=self.plot_choice, command=self.on_selection_change)
+                button.pack(fill=tk.X, padx=(16, 10), pady=2)
 
         # Dark Mode Switch
         self.dark_mode_switch = ctk.CTkSwitch(self.left_frame, text="Dark Mode", command=self.toggle_dark_mode)
@@ -223,11 +217,50 @@ class PortfolioManager:
         except ValueError as e:
             self.append_log(f"Error during database refresh: {e}")
 
+    def setup_appearance(self):
+        self.style = ttk.Style(self.master)
+        self.light_theme = self.style.theme_use()
+        panel, field, header = "#303439", "#272b30", "#383f46"
+        text, muted, selected = "#e1e5e9", "#a2abb5", "#405e76"
+        if "portfolio-dark" not in self.style.theme_names():
+            self.style.theme_create("portfolio-dark", parent="clam", settings={
+                ".": {"configure": {"background": panel, "foreground": text,
+                                    "bordercolor": header, "lightcolor": header, "darkcolor": field,
+                                    "troughcolor": field, "arrowcolor": text}},
+                "Treeview": {"configure": {"background": field, "fieldbackground": field},
+                             "map": {"background": [("selected", selected)],
+                                     "foreground": [("selected", text)]}},
+                "Treeview.Heading": {"configure": {"background": header},
+                                     "map": {"background": [("active", "#444d56")]}},
+                "TCombobox": {"configure": {"fieldbackground": field},
+                              "map": {"fieldbackground": [("disabled", panel), ("readonly", field)],
+                                      "foreground": [("disabled", muted), ("readonly", text)],
+                                      "background": [("active", header), ("readonly", header)]}},
+            })
+        self.light_log_colors = {key: self.log_area.cget(key) for key in
+                                 ("background", "foreground", "insertbackground", "selectbackground")}
+        self.dark_log_colors = dict(background=field, foreground=text, insertbackground=text,
+                                    selectbackground=selected)
+        for button in (self.refresh_etl_button, self.refresh_db_button, self.execute_button):
+            button.configure(fg_color=(button.cget("fg_color")[0], "#384e60"),
+                             hover_color=(button.cget("hover_color")[0], "#475f73"))
+        if ctk.get_appearance_mode() == "Dark":
+            self.dark_mode_switch.select()
+        self.apply_widget_colors()
+
+    def apply_widget_colors(self):
+        dark = bool(self.dark_mode_switch.get())
+        self.style.theme_use("portfolio-dark" if dark else self.light_theme)
+        self.log_area.configure(**(self.dark_log_colors if dark else self.light_log_colors))
+
     def toggle_dark_mode(self):
-        if self.dark_mode_switch.get() == 1:
-            ctk.set_appearance_mode("dark")
-        else:
-            ctk.set_appearance_mode("light")
+        # CustomTkinter restores focus after changing the Windows title bar.
+        # Keep that focus target alive while replacing the plot canvas.
+        self.dark_mode_switch.focus_set()
+        ctk.set_appearance_mode("dark" if self.dark_mode_switch.get() else "light")
+        self.apply_widget_colors()
+        if self.plot_choice.get() in range(1, 7):
+            self.display_selected_plot(self._get_selected_portfolio_id())
 
     def update_timeframe_selector_state(self):
         """Enable timeframe selection only for Portfolio Value Over Time plot."""
@@ -256,10 +289,19 @@ class PortfolioManager:
         # Construct the file path for the CSV
         parent_dir = os.path.dirname(os.getcwd())
         # Determine what data to save based on the current plot selection
-        if self.plot_choice.get() == 1 or self.plot_choice.get() in (3, 4, 5):
+        if self.plot_choice.get() in (1, 3, 4, 5, 7):
             # Save current portfolio values
-            data = default_table(self.plot_data, portfolio_id)
+            data = default_table(self.current_values, portfolio_id)
             file_path = os.path.join(parent_dir, f"{formatted_date}_current_assets_output.csv")
+        elif self.plot_choice.get() == 8:
+            data = self.summary_data
+            if data is None:
+                return
+            if self.summary_status.get() != "All":
+                data = data[data["Status"] == self.summary_status.get()]
+            suffix = {"Account and instrument": "", "Instrument": "_by_instrument",
+                      "Instrument by year": "_" + self.summary_year.get()}[self.summary_level.get()]
+            file_path = os.path.join(parent_dir, f"{formatted_date}_investment_summary{suffix}.csv")
         elif self.plot_choice.get() == 6:
             data = current_vs_target_profile_table(self.plot_data, portfolio_id, include_gap=True)
             file_path = os.path.join(parent_dir, f"{formatted_date}_current_vs_target_output.csv")
@@ -291,10 +333,52 @@ class PortfolioManager:
 
         self.append_log(f"Portfolio changed to: {selected_portfolio_name}")
 
+        if self.plot_choice.get() == 8:
+            self.table_frame.pack_forget()
+            self.clear_frame(self.plot_frame)
+            self.summary_data = None
+            if portfolio_id is None:
+                ttk.Label(self.plot_frame, text="Select a portfolio to view its investment summary.").pack()
+                return
+            try:
+                controls = ttk.Frame(self.plot_frame)
+                controls.pack(fill=tk.X, padx=8, pady=4)
+                ttk.Label(controls, text="Group by").pack(side=tk.LEFT)
+                levels = ("Account and instrument", "Instrument", "Instrument by year")
+                grouping = ttk.Combobox(controls, textvariable=self.summary_level, values=levels,
+                                        state="readonly", width=23)
+                grouping.pack(side=tk.LEFT, padx=8)
+                grouping.bind("<<ComboboxSelected>>", lambda event: self.on_selection_change())
+                if self.summary_level.get() == "Instrument by year":
+                    today = datetime.date.today().year
+                    transactions = summary_transactions(portfolio_id)
+                    dates = pd.to_datetime(transactions["TIMESTAMP"])
+                    years = list(range(today, int(dates.dt.year.min()) - 1, -1)) if len(dates) else [today]
+                    if int(self.summary_year.get()) not in years:
+                        self.summary_year.set(str(today))
+                    ttk.Label(controls, text="Year").pack(side=tk.LEFT)
+                    year_box = ttk.Combobox(controls, textvariable=self.summary_year, values=years,
+                                            state="readonly", width=6)
+                    year_box.pack(side=tk.LEFT, padx=8)
+                    year_box.bind("<<ComboboxSelected>>", lambda event: self.on_selection_change())
+                    self.summary_data = annual_instrument_summary(portfolio_id, self.summary_year.get(), transactions)
+                elif self.summary_level.get() == "Instrument":
+                    self.summary_data = instrument_summary(portfolio_id)
+                else:
+                    self.summary_data = investment_summary(portfolio_id)
+            except ValueError as error:
+                ttk.Label(self.plot_frame, text=str(error)).pack()
+                return
+            show_investment_summary(self.plot_frame, self.summary_data, self.summary_status)
+            return
+        if not self.table_frame.winfo_manager():
+            self.table_frame.pack(side=tk.TOP, fill=tk.X, before=self.plot_frame)
+
         # Get required data
 
         #TODO verify performance: current value calcs vs stored in table. Create table if needed
         df, asset_value, _, _, return_value, return_rate = calculate_current_values(portfolio_id, return_totals=True)
+        self.current_values = df
 
         self.total_asset_value.configure(text=f"{asset_value:,}")
         self.total_return_value.configure(text=f"{return_value:,}")
@@ -315,6 +399,16 @@ class PortfolioManager:
         self.display_selected_plot(portfolio_id)
 
     def display_selected_plot(self, portfolio_id):
+        colors = {
+            "figure.facecolor": "#303439", "axes.facecolor": "#272b30",
+            "text.color": "#e1e5e9", "axes.labelcolor": "#e1e5e9",
+            "xtick.color": "#c8ced4", "ytick.color": "#c8ced4",
+            "axes.edgecolor": "#78828b", "grid.color": "#505960",
+        }
+        with rc_context(colors if self.dark_mode_switch.get() else {}):
+            self._draw_selected_plot(portfolio_id)
+
+    def _draw_selected_plot(self, portfolio_id):
         self.clear_frame(self.plot_frame)  # Clear any existing content in the frame
 
         if self.plot_choice.get() == 1:
@@ -358,6 +452,8 @@ class PortfolioManager:
             canvas_widget = canvas.get_tk_widget()
             canvas_widget.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
             self.append_log(f"Drawing current portfolio versus target: {portfolio_id}")
+        elif self.plot_choice.get() == 7:
+            show_current_assets(self.plot_frame, default_table(self.current_values, portfolio_id))
         else:
             self.append_log("No plot selected")
 

@@ -72,7 +72,9 @@ def get_cpi_for_period(first_date, to_date):
     final_df = filtered_df[filtered_df['DATE'].dt.month == from_date.month].copy()
 
     # Replace CPI dates accordingly to new capitalisation year
-    final_df['DATE'] = final_df['DATE'].apply(lambda x: x.replace(month=first_date.month, day=first_date.day))
+    final_df['DATE'] = final_df['DATE'].apply(
+        lambda month: month + DateOffset(months=2, day=first_date.day)
+    )
 
     return final_df
 
@@ -88,6 +90,13 @@ def calculate_edo_aggregated_value(from_date, to_date, edo_df, cpi_df):
     :param return_table: A flag to determine if the function should return a detailed table of calculations or just the final value.
     :return: The current value of the treasury bond at the end of the period, or a detailed DataFrame if return_table is True.
     """
+
+    # A missing anniversary fixing must not silently reuse the previous year's CPI.
+    fixings = set(pd.to_datetime(cpi_df.loc[cpi_df['CPI'].notna(), 'DATE']))
+    for year in range(1, to_date.year - from_date.year + 1):
+        anniversary = from_date + DateOffset(years=year)
+        if anniversary < to_date and anniversary not in fixings:
+            raise ValueError(f"Missing CPI for EDO interest period starting {anniversary.date()}")
 
     # Adjust from_date to start from the next day
     from_date += DateOffset(days=1)

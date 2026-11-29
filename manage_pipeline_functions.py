@@ -53,8 +53,8 @@ def process_file(file_path, parser, transformer, loader, saver):
         saver(file_path)
 
     except Exception as e:
-        if isinstance(getattr(e, '__context__', None), PDFPasswordIncorrect):
-            print(f"Error processing file {file_path}: PDF password required. Please verify PDFs extraction list.")
+        if isinstance(e, PDFPasswordIncorrect) or isinstance(e.__context__, PDFPasswordIncorrect):
+            print(f"Error processing file {file_path}: PDF authentication failed. Check PDF_PASSWORD in .env.")
         else:
             # logger.error(f"Error processing file {file_name}: {e}")
             print(f"Error processing file {file_path}: {e}")

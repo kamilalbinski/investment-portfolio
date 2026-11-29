@@ -1,8 +1,9 @@
 from bs4 import BeautifulSoup
 import requests
 from etl_pipeline.etl_utils import *
-import os
-from utils.config import BIZNESRADAR_URL, CPI_URL
+from io import BytesIO
+from urllib.parse import urljoin, urlsplit
+from utils.config import BIZNESRADAR_URL, CPI_URL, CPI_CSV_PREFIX
 
 
 # Function to fetch and parse the webpage content
@@ -78,22 +79,21 @@ def download_adjusted_prices_from_biznesradar(df):
     return adjusted_prices_df
 
 
-def parse_cpi_pl() -> tuple[pd.DataFrame, str, str]:
-    """
-    Downloads and parses CPI data from Polish statistical office.
-    Returns cleaned DataFrame, source tag, and file_type.
-    """
-
-    temp_file = 'cpi_temp.csv'
-
-    # Download file
-
-    response = requests.get(CPI_URL)
-    with open(temp_file, 'wb') as f:
-        f.write(response.content)  # Raw bytes written
-
-    # Read CSV
-    df = pd.read_csv(temp_file, encoding="ISO-8859-2", delimiter=';') # TODO fix encoding
+def parse_cpi_pl() -> pd.DataFrame:
+    """Download the monthly CPI CSV linked from the GUS publication page."""
+    page = requests.get(CPI_URL, timeout=30)
+    page.raise_for_status()
+    links = set()
+    for anchor in BeautifulSoup(page.content, 'html.parser').select('a[href]'):
+        url = urljoin(page.url, anchor['href'])
+        filename = urlsplit(url).path.rsplit('/', 1)[-1].lower()
+        if filename.startswith(CPI_CSV_PREFIX) and filename.endswith('.csv'):
+            links.add(url)
+    if len(links) != 1:
+        raise ValueError(f"Expected one monthly CPI CSV on {page.url}, found {len(links)}")
+    response = requests.get(links.pop(), timeout=30)
+    response.raise_for_status()
+    df = pd.read_csv(BytesIO(response.content), encoding='cp1250', delimiter=';')
 
     df.columns.values[0] = "VARIABLE"
     df.columns.values[1] = "REGION"
@@ -103,9 +103,8 @@ def parse_cpi_pl() -> tuple[pd.DataFrame, str, str]:
     df.columns.values[5] = "VALUE"
     df.columns.values[6] = "FLAG"
 
-    type_value = 'Analogiczny miesišc poprzedniego roku = 100'
-    filtered_df = df[df['TYPE']==type_value].reset_index()
-
-    os.remove(temp_file)
-
-    return filtered_df
+    type_value = 'Analogiczny miesiąc poprzedniego roku = 100'
+    filtered_df = df[df['TYPE'].str.strip() == type_value]
+    if filtered_df.empty:
+        raise ValueError("GUS CSV contains no year-over-year monthly CPI rows")
+    return filtered_df.reset_index(drop=True)

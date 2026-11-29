@@ -75,6 +75,13 @@ def transform_mbank_columns(df):
 def transform_pkotb_columns(df):
     df = df.copy()
 
+    keys = ['TIMESTAMP', 'ACCOUNT_ID', 'ASSET_ID']
+    groups = df.groupby(keys)
+    if groups['BUY_SELL'].nunique().gt(1).any():
+        raise ValueError("PKO buy and sell share the same transaction key")
+    df['VALUE'] = df['PRICE'] * df['VOLUME']
+    df['PRICE'] = groups['VALUE'].transform('sum') / groups['VOLUME'].transform('sum')
+    df['WITHHOLDING_TAX'] = groups['WITHHOLDING_TAX'].transform('sum')
     df = combine_transactions(df)
 
     # Transform remaining columns

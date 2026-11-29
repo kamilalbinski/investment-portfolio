@@ -59,12 +59,12 @@ def get_asset_ids_from_database():
 def get_price_data(price_table_name, asset_ids, start_date, end_date):
     asset_ids_str = ', '.join([str(id) for id in asset_ids])
     start_date_str = pd.to_datetime(start_date).strftime('%Y-%m-%d')
-    end_date_str = pd.to_datetime(end_date).strftime('%Y-%m-%d')
+    next_day = (pd.to_datetime(end_date) + pd.Timedelta(days=1)).strftime('%Y-%m-%d')
     query = f'''
     SELECT p.ASSET_ID, p.DATE, p.PRICE, s.NAME, s.CURRENCY
     FROM {price_table_name} p
     JOIN ASSETS s ON p.ASSET_ID = s.ASSET_ID
-    WHERE p.ASSET_ID IN ({asset_ids_str}) AND p.DATE BETWEEN '{start_date_str}' AND '{end_date_str}'
+    WHERE p.ASSET_ID IN ({asset_ids_str}) AND p.DATE >= '{start_date_str}' AND p.DATE < '{next_day}'
     '''
     return fetch_data_from_database(price_table_name, query=query)
 

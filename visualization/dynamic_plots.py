@@ -44,7 +44,7 @@ def _annotate_horizontal_bars(ax, bars, labels, fontsize=10, fontweight=None):
         else:
             x_position = right_edge + outer_padding
             horizontal_alignment = 'left'
-            color = 'black'
+            color = plt.rcParams['text.color']
 
         ax.text(
             x_position,
@@ -121,7 +121,7 @@ def plot_portfolio_percentage(data):
         adjusted_position = bottoms[idx] * 1
         ax.text(idx, adjusted_position, f'Subtotal: {row_total:,.2f}({row_total / grand_total * 100:.1f}%)',
                 ha='center',
-                va='bottom', color='black', fontsize=10, weight='bold')
+                va='bottom', fontsize=10, weight='bold')
 
     # ax.text(len(grouped) / 4, max(bottoms) * 1, f'Grand Total: {grand_total:,.2f}', ha='center', va='bottom',
     #         fontsize=12, weight='bold', color='black')
@@ -466,7 +466,7 @@ def plot_return_values(df, sort_by='CURRENT_RETURN_VALUE'):
     value_max = max(0, bar_sizes.max())
     value_span = value_max - value_min if value_max != value_min else max(abs(value_max), 1)
     ax.set_xlim(value_min - (value_span * 0.05), value_max + (value_span * 0.3))
-    ax.axvline(0, color='black', linewidth=0.8, alpha=0.5)
+    ax.axvline(0, color=plt.rcParams['axes.edgecolor'], linewidth=0.8, alpha=0.5)
 
     label_texts = [
         f"{row['CURRENT_RETURN_VALUE']:,.2f} ({row['RETURN_RATE']:.2f}%)"
