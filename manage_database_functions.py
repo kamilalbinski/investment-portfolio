@@ -47,8 +47,8 @@ def refresh_all(backup=True):
     print(f'Starting full refresh')
     if backup:
         backup_database()
+    refresh_cpi()
     refresh_market()
     refresh_fx()
-    refresh_cpi()
     refresh_calculated_tables()
     print(f'Refresh completed')

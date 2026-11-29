@@ -4,6 +4,7 @@ import pdfplumber
 import re
 
 from etl_pipeline.etl_utils import *
+from utils.config import pdf_password
 
 
 def convert_date(item):
@@ -77,7 +78,7 @@ def parse_mbank_pdf_file(file_path):
     # account_pattern = re.compile(r"Potwierdzenie wykonania zleceń na rachunku numer (\d+)")
 
 
-    with pdfplumber.open(file_path) as pdf:
+    with pdfplumber.open(file_path, password=pdf_password) as pdf:
         for page in pdf.pages:
             text = page.extract_text()
             lines = text.splitlines()
@@ -149,13 +150,50 @@ def parse_pkotb(file_path):
     add_types = ['zakup papierów']
     deduct_types = ['przedterminowy wykup']
     relevant_types = add_types + deduct_types
-    initial_dates_str = add_types[0]
+    fee_type = 'opłata za przedterminowy wykup'
+    df['PRICE'] = 100.0
+    df['TRANSACTION_FEE'] = 0.0
+    # PKO lists principal rows in series order, followed by one interest
+    # entry per series and its optional fee. Detail rows can omit the date.
+    df['WITHHOLDING_TAX'] = 0.0
+    settlement = df[df['TYPE'].isin([*deduct_types, 'odsetki', fee_type, 'podatek'])].copy()
+    settlement['DATE'] = df['DATE'].ffill().loc[settlement.index]
+    for key, group in settlement.groupby(['DATE', 'NAME'], sort=False, dropna=False):
+        sales = group[group['TYPE'].isin(deduct_types)]
+        interest = group[group['TYPE'] == 'odsetki']
+        if len(sales) != len(interest):
+            raise ValueError(f"Cannot match PKO redemption principal and interest for {key}")
+        quantities = sales['VALUE'].to_numpy(dtype=float) / 100
+        if (quantities <= 0).any() or not np.isfinite(quantities).all():
+            raise ValueError(f"Invalid PKO redemption principal for {key}")
+        df.loc[sales.index, 'PRICE'] += interest['VALUE'].to_numpy(dtype=float) / quantities
+        detail_number = group['TYPE'].eq('odsetki').cumsum()
+        fees = group[group['TYPE'] == fee_type]
+        for index, amount in fees['VALUE'].items():
+            number = detail_number.at[index]
+            if number == 0 or amount > 0 or pd.isna(amount):
+                raise ValueError(f"Invalid PKO redemption fee for {key}")
+            df.at[sales.index[number - 1], 'TRANSACTION_FEE'] -= amount
 
-    df = df[df['TYPE'].isin(relevant_types)]
+        taxes = group.loc[group['TYPE'] == 'podatek', 'VALUE']
+        if taxes.empty:
+            continue
+        if taxes.isna().any() or taxes.gt(0).any():
+            raise ValueError(f"Invalid PKO withholding for {key}")
+        # A statement may combine tax for multiple series of the same bond.
+        # Allocate whole grosze by net interest, preserving the statement total.
+        cents = round(-taxes.sum() * 100)
+        weights = (interest['VALUE'].to_numpy() - df.loc[sales.index, 'TRANSACTION_FEE'].to_numpy()).clip(0)
+        if cents:
+            if not np.isfinite(weights).all() or weights.sum() <= 0:
+                raise ValueError(f"Cannot allocate PKO withholding for {key}")
+            shares = cents * weights / weights.sum()
+            allocated = np.floor(shares).astype(int)
+            order = np.argsort(allocated - shares, kind='stable')
+            allocated[order[:cents - allocated.sum()]] += 1
+            df.loc[sales.index, 'WITHHOLDING_TAX'] = allocated / 100
 
-    init_date_y = (2000 + df['NAME'].str[-2:].astype(int) - 10).astype(str)
-    init_date_m = df['NAME'].astype(str).str[-4:-2]
-    init_date_d = df['SERIA'].astype(int).astype(str).str.zfill(2),
+    df = df[df['TYPE'].isin(relevant_types)].copy()
 
 
     df['INITIAL_DATE'] = pd.to_datetime(
@@ -180,15 +218,14 @@ def parse_pkotb(file_path):
 
     df['ASSET_ID'] = None
     df['VOLUME'] = df["VALUE"] / 100
-    df['PRICE'] = 100.0
-    df['TRANSACTION_FEE'] = 0.0
     df['ASSET_CURRENCY'] = 'PLN'
     df['BASE_CURRENCY'] = 'PLN'
     df['MARKET'] = 0
     df['FX_RATE'] = 1.0
 
     results_table = df[['TIMESTAMP','ACCOUNT_ID','ASSET_ID','BUY_SELL', 'VOLUME', 'PRICE','TRANSACTION_FEE',
-                        'ASSET_CURRENCY', 'BASE_CURRENCY', 'VALUE','NAME', 'MARKET','INITIAL_DATE', 'FX_RATE']]
+                        'ASSET_CURRENCY', 'BASE_CURRENCY', 'VALUE','NAME', 'MARKET','INITIAL_DATE', 'FX_RATE',
+                        'WITHHOLDING_TAX']]
 
     file_type = 'transactions'
 

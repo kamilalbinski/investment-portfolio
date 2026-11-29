@@ -82,10 +82,12 @@ def load_transactions(new_df):
             # Insert query with all columns specified
             insert_query = """INSERT INTO TRANSACTIONS 
                               (TIMESTAMP, ACCOUNT_ID, ASSET_ID, BUY_SELL, VOLUME, PRICE, TRANSACTION_FEE,\
-                               ASSET_CURRENCY, BASE_CURRENCY, FX_RATE) 
-                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+                               ASSET_CURRENCY, BASE_CURRENCY, FX_RATE, WITHHOLDING_TAX)
+                              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
 
-            cursor.execute(insert_query, row)
+            cursor.execute(insert_query, (row.TIMESTAMP, row.ACCOUNT_ID, row.ASSET_ID, row.BUY_SELL,
+                                          row.VOLUME, row.PRICE, row.TRANSACTION_FEE, row.ASSET_CURRENCY,
+                                          row.BASE_CURRENCY, row.FX_RATE, getattr(row, 'WITHHOLDING_TAX', 0)))
             appended_count += 1
 
     if not appended_count == 0:
