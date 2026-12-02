@@ -20,8 +20,9 @@ def transform_holdings_dtypes(data):
 def transform_decimal_separators(df, column_list):
     df = df.copy()
     for column in column_list:
-        if df[column].dtype == 'object':
-            df[column] = df[column].str.replace(' ', '').str.replace(',', '.').astype('float64')
+        if not pd.api.types.is_numeric_dtype(df[column]):
+            values = df[column].astype('string').str.replace(' ', '').str.replace(',', '.')
+            df[column] = values.astype('float64')
     return df
 
 
@@ -125,7 +126,7 @@ def get_new_cpi(current_df, new_df):
         new_records = merged_df[merged_df['_merge'] == 'left_only'].drop(columns=['_merge'])
         return new_records
     else:
-        return None
+        return new_df.copy()
 
 def preprocess_mbank_pdf_transactions(new_data):
     df = new_data.copy()
