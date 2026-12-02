@@ -29,7 +29,7 @@
 ##  Project Structure
 
 ```text
-investment_portfolio/
+investment-portfolio/
 |-- .gitignore
 |-- README.md
 |-- main.py                          # GUI application entry point
@@ -69,8 +69,8 @@ investment_portfolio/
 ##  Installation
 
 ```bash
-git clone https://github.com/kamilalbinski/investment_portfolio.git
-cd investment_portfolio
+git clone https://github.com/kamilalbinski/investment-portfolio.git
+cd investment-portfolio
 pip install -r requirements.txt
 ```
 After installing dependencies, initialize the database:
