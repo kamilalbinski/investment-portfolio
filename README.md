@@ -110,21 +110,13 @@ python manage_calculations.py
 
 ## Screenshots
 
-Screenshots use [demo data](demo/portfolio-demo.db).
+Screenshots use demo data.
 
-### Portfolio value by category
+<img src="https://raw.githubusercontent.com/kamilalbinski/investment-portfolio/51a28e3d561fe67d2ad62449c475a317ad8fcb68/demo/value-by-category.png" width="75%" alt="Portfolio value by category">
 
-<img src="demo/value-by-category.png" width="75%" alt="Portfolio #1 split between equities (S&amp;P 500 and MSCI ACWI) and EDO treasury bonds">
+<img src="https://raw.githubusercontent.com/kamilalbinski/investment-portfolio/51a28e3d561fe67d2ad62449c475a317ad8fcb68/demo/value-over-time.png" width="75%" alt="Portfolio value over time">
 
-### Portfolio value over time
-
-<img src="demo/value-over-time.png" width="75%" alt="Equity and bond holdings from January 2025 to December 2026, with purchases marked">
-
-### Return per asset (dark mode)
-
-<img src="demo/return-per-asset-dark.png" width="75%" alt="Dark mode chart showing returns in PLN and percent for the S&amp;P 500 ETF, MSCI ACWI ETF, and EDO bonds">
-
-[Open the dark-mode screenshot at full size](demo/return-per-asset-dark.png)
+<img src="https://raw.githubusercontent.com/kamilalbinski/investment-portfolio/51a28e3d561fe67d2ad62449c475a317ad8fcb68/demo/return-per-asset-dark.png" width="75%" alt="Return per asset">
 
 ---
 
