@@ -12,17 +12,17 @@
 
 ##  Features
 
-- ✅ GUI built with `Tkinter`
-- ✅ Parses files from **mBank**, **PKO Treasury Bonds**, and others
-- ✅ Loads into a robust **SQLite** database
-- ✅ ETL pipeline for parsing, transforming, and loading holdings and transactions
-- ✅ Calculates portfolio value over time and per-asset return rates
-- ✅ Updates market data from:
+- GUI built with `Tkinter`
+- Parses files from **mBank**, **PKO Treasury Bonds**, and others
+- Loads into a robust **SQLite** database
+- ETL pipeline for parsing, transforming, and loading holdings and transactions
+- Calculates portfolio value over time and per-asset return rates
+- Updates market data from:
   - YFinance
   - Biznesradar (Polish bond prices data)
   - Polish Retail inflation-rating bonds (EDO)
-- ✅ Visualizations
-- ✅ Exports reports in CSV and PDF formats
+- Visualizations
+- Exports reports in CSV and PDF formats
 
 ---
 
@@ -110,7 +110,21 @@ python manage_calculations.py
 
 ## Screenshots
 
-> *TBD*
+Screenshots use [demo data](demo/portfolio-demo.db).
+
+### Portfolio value by category
+
+<img src="demo/value-by-category.png" width="75%" alt="Portfolio #1 split between equities (S&amp;P 500 and MSCI ACWI) and EDO treasury bonds">
+
+### Portfolio value over time
+
+<img src="demo/value-over-time.png" width="75%" alt="Equity and bond holdings from January 2025 to December 2026, with purchases marked">
+
+### Return per asset (dark mode)
+
+<img src="demo/return-per-asset-dark.png" width="75%" alt="Dark mode chart showing returns in PLN and percent for the S&amp;P 500 ETF, MSCI ACWI ETF, and EDO bonds">
+
+[Open the dark-mode screenshot at full size](demo/return-per-asset-dark.png)
 
 ---
 

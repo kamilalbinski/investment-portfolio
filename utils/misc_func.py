@@ -1,6 +1,6 @@
 from utils.config import ROOT_PATH, pdf_password
 import os
-import fitz # PyMuPDF
+import pymupdf
 import getpass
 
 def pdf_extractor(pdf_file):
@@ -13,7 +13,7 @@ def pdf_extractor(pdf_file):
         password = getpass.getpass("Enter PDF password: ")
 
 
-    doc = fitz.open(pdf_file)
+    doc = pymupdf.open(pdf_file)
     if doc.is_encrypted:
         if not doc.authenticate(password):
             print("Wrong password!")

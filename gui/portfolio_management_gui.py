@@ -98,7 +98,7 @@ class PortfolioManager:
         self.portfolio_names, self.portfolio_name_to_id = get_portfolio_selector_items()
 
         # Buttons
-        self.refresh_etl_button = ctk.CTkButton(self.left_frame, text="Run ETL", command=self.gui_run_etl)
+        self.refresh_etl_button = ctk.CTkButton(self.left_frame, text="Run Import", command=self.gui_run_etl)
         self.refresh_etl_button.pack(side=tk.TOP, fill=tk.X, padx=(0, 10), pady=(10, 10))
 
         self.refresh_db_button = ctk.CTkButton(self.left_frame, text="Refresh Database", command=self.gui_refresh_db)

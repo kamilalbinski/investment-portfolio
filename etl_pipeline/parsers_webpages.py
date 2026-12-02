@@ -35,8 +35,8 @@ def fetch_and_parse_table(url):
     df = pd.DataFrame(rows, columns=headers)
 
     # Select the "Data" and "Zamknięcie" columns
-    df_selected = df[['Data', 'Zamknięcie']]
-    df_selected.loc[:, 'Data'] = pd.to_datetime(df_selected['Data'], format='%d.%m.%Y')
+    df_selected = df[['Data', 'Zamknięcie']].copy()
+    df_selected['Data'] = pd.to_datetime(df_selected['Data'], format='%d.%m.%Y')
 
     return df_selected
 
@@ -95,13 +95,7 @@ def parse_cpi_pl() -> pd.DataFrame:
     response.raise_for_status()
     df = pd.read_csv(BytesIO(response.content), encoding='cp1250', delimiter=';')
 
-    df.columns.values[0] = "VARIABLE"
-    df.columns.values[1] = "REGION"
-    df.columns.values[2] = "TYPE"
-    df.columns.values[3] = "YEAR"
-    df.columns.values[4] = "MONTH"
-    df.columns.values[5] = "VALUE"
-    df.columns.values[6] = "FLAG"
+    df.columns = ["VARIABLE", "REGION", "TYPE", "YEAR", "MONTH", "VALUE", "FLAG", *df.columns[7:]]
 
     type_value = 'Analogiczny miesiąc poprzedniego roku = 100'
     filtered_df = df[df['TYPE'].str.strip() == type_value]
